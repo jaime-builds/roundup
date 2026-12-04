@@ -22,12 +22,19 @@ const AuthContext = createContext<AuthValue>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  // Set when Doorman signed us in (roundup.local.jaime.build): signing out
+  // then goes to Doorman's sign-out page.
+  const [logoutUrl, setLogoutUrl] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
     api.auth
       .me()
-      .then((u) => active && setUser(u))
+      .then((r) => {
+        if (!active) return
+        setUser(r.user)
+        setLogoutUrl(r.logoutUrl ?? null)
+      })
       .catch(() => active && setUser(null))
       .finally(() => active && setLoading(false))
     return () => {
@@ -37,10 +44,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (username: string, password: string) => {
     const u = await api.auth.login(username, password)
+    setLogoutUrl(null)
     setUser(u)
   }
 
   const logout = async () => {
+    if (logoutUrl) {
+      window.location.href = logoutUrl
+      return
+    }
     try {
       await api.auth.logout()
     } finally {

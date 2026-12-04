@@ -54,8 +54,12 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true }
   })
 
+  // `via` says how the user signed in; a header sign-in also gets Doorman's
+  // sign-out URL, since clearing Roundup's cookie wouldn't sign them out.
   app.get('/me', { onRequest: [app.authenticate] }, async (req) => {
     const user = getUserById(req.user.id)
-    return { user: user ? toUserDTO(user) : null }
+    const via = req.authVia
+    const logoutUrl = via === 'header' ? config.headerAuthLogoutUrl : null
+    return { user: user ? toUserDTO(user) : null, via, logoutUrl }
   })
 }

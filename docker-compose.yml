@@ -9,6 +9,10 @@ services:
       - TZ=America/Detroit
       - JWT_SECRET=${JWT_SECRET}
       - NODE_ENV=production
+      # Doorman header login: the one username Remote-User may name (empty = off),
+      # and where "Sign out" goes for a header sign-in.
+      - HEADER_AUTH_USER=${HEADER_AUTH_USER:-}
+      - HEADER_AUTH_LOGOUT_URL=${HEADER_AUTH_LOGOUT_URL:-}
     volumes:
       - /mnt/user/appdata/roundup/data:/data
 
@@ -20,6 +24,9 @@ services:
     restart: unless-stopped
     depends_on:
       - roundup-backend
+    environment:
+      # Caddy's address: the only peer whose Remote-User nginx passes on (empty = off).
+      - TRUSTED_PROXY_IP=${TRUSTED_PROXY_IP:-}
     ports:
       - "${FRONTEND_PORT}:80"
     networks:

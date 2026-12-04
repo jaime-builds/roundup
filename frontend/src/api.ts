@@ -39,7 +39,8 @@ const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
 export const api = {
   auth: {
-    me: () => request<{ user: User | null }>('/auth/me').then((r) => r.user),
+    // logoutUrl is set when Doorman signed us in (header login).
+    me: () => request<{ user: User | null; logoutUrl?: string | null }>('/auth/me'),
     login: (username: string, password: string) =>
       request<{ user: User }>('/auth/login', { method: 'POST', ...json({ username, password }) }).then(
         (r) => r.user,

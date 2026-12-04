@@ -9,7 +9,7 @@ import cookie from '@fastify/cookie'
 import jwt from '@fastify/jwt'
 import { config } from './config'
 import './db' // open + migrate the database on startup
-import { getUserById } from './repo'
+import { getUserById, getUserByUsername } from './repo'
 import type { JwtUser } from './types'
 
 import { authRoutes } from './routes/auth'
@@ -23,6 +23,21 @@ declare module 'fastify' {
     authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>
     requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>
   }
+  interface FastifyRequest {
+    // How this request was signed in: the password cookie or Doorman's header.
+    authVia: 'password' | 'header' | null
+  }
+}
+
+// Doorman header login. nginx (frontend/nginx.conf) passes Remote-User only
+// from Caddy and blanks it otherwise; this accepts it only when it is one
+// value that equals HEADER_AUTH_USER exactly and that user exists.
+export function headerIdentity(req: FastifyRequest) {
+  const expected = config.headerAuthUser
+  if (!expected) return null
+  const value = req.headers['remote-user']
+  if (typeof value !== 'string' || value !== expected) return null
+  return getUserByUsername(value) ?? null
 }
 
 declare module '@fastify/jwt' {
@@ -47,18 +62,31 @@ export async function buildServer() {
   // Verify the JWT (read from the cookie) and populate request.user. The user is
   // re-loaded from the DB on every request so that deletions and role changes take
   // effect immediately, rather than lingering until the stateless token expires.
+  // With no valid cookie, Doorman's header (see headerIdentity) is tried next.
+  app.decorateRequest('authVia', null)
   app.decorate('authenticate', async (req: FastifyRequest, reply: FastifyReply) => {
+    let cookieOk = true
     try {
       await req.jwtVerify()
     } catch {
-      return reply.code(401).send({ error: 'Unauthorized' })
+      cookieOk = false
     }
-    const current = getUserById(req.user.id)
-    if (!current) {
+    if (cookieOk) {
+      const current = getUserById(req.user.id)
+      if (current) {
+        req.user = { id: current.id, username: current.username, role: current.role }
+        req.authVia = 'password'
+        return
+      }
       reply.clearCookie(config.cookieName, { path: '/' })
-      return reply.code(401).send({ error: 'Unauthorized' })
     }
-    req.user = { id: current.id, username: current.username, role: current.role }
+    const viaHeader = headerIdentity(req)
+    if (viaHeader) {
+      req.user = { id: viaHeader.id, username: viaHeader.username, role: viaHeader.role }
+      req.authVia = 'header'
+      return
+    }
+    return reply.code(401).send({ error: 'Unauthorized' })
   })
 
   // Requires the authenticated user to be an admin. Runs after `authenticate`.
