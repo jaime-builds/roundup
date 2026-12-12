@@ -1,5 +1,7 @@
 # Roundup
 
+> **Retired 2026-12-11.** No longer deployed anywhere. The code is kept for reference and the repository is archived (read-only).
+
 A self-hosted shared list PWA. Projects, sub-lists, real-time sync, installable on iPhone and Android.
 
 ## Stack
@@ -35,4 +37,4 @@ npm run dev
 
 ## Deployment
 
-Self-hosted on NinjaUnraid via Docker Compose. External access at `roundup.jaime.build`.
+Ran on NinjaUnraid via Docker Compose (tools stack, port 3600) from 2026-06-18 to 2026-12-11. The public `roundup.jaime.build` route was removed 2026-12-04, and the app was torn down 2026-12-11.
